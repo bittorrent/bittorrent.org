@@ -1,0 +1,213 @@
+:BEP: 13
+:Title: Protocol Encryption
+:Version: $Revision$
+:Last-Modified: $Date$
+:Author:  Trim21 <i@trim21.me>
+:Status:  Draft
+:Type:    Standards Track
+:Created: 13-Jul-2026
+:Post-History:
+
+
+Abstract
+========
+
+Protocol Encryption (PE), also known as Message Stream Encryption
+(MSE) [#MSE]_, provides transport-layer obfuscation of peer-to-peer
+BitTorrent connections.  It prevents passive protocol identification
+by internet service providers and other network intermediaries through
+Diffie-Hellman key exchange followed by RC4-encrypted communication.
+
+This document describes the PE handshake as deployed by major
+BitTorrent clients.
+
+
+
+Handshake
+=========
+
+The handshake proceeds as follows::
+
+  A -> B: DH public key Ya (96 bytes), PadA (0–511 random bytes)
+  B -> A: DH public key Yb (96 bytes), PadB (0–511 random bytes)
+  A -> B: crypto_provide (4 bytes), len(PadC) (2 bytes), PadC (0–511 random bytes), len(IA) (2 bytes), IA
+  B -> A: crypto_select (4 bytes), len(PadD) (2 bytes), PadD (0–511 random bytes)
+
+1. Peer A (the initiator) generates a random DH key pair, sends its
+   public key ``Ya`` (96 bytes) followed by random padding ``PadA``.
+
+2. Peer B (the responder) generates its own random DH key pair, sends
+   its public key ``Yb`` (96 bytes) followed by random padding
+   ``PadB``.
+
+3. Both peers derive symmetric keys from the DH shared secret and the
+   torrent's info-hash (see `Key Derivation`_).
+
+4. All subsequent handshake bytes are encrypted with RC4.
+
+5. Peer A sends ``crypto_provide``, a 4-byte bitmask of supported
+   ciphers (see `Crypto Field`_), followed by random padding ``PadC``
+   and the Initial Application payload ``IA`` — typically a standard
+   BitTorrent handshake.
+
+6. Peer B sends ``crypto_select``, a 4-byte field containing exactly
+   one bit — the chosen cipher — followed by random padding ``PadD``.
+
+7. After the handshake, the data stream is encrypted with the
+   negotiated cipher.
+
+
+
+Diffie-Hellman Key Exchange
+===========================
+
+Peers MUST use the standard 768-bit Diffie-Hellman group specified
+in the original MSE description [#MSE]_.  The group parameters are:
+
+Prime (big-endian hex)::
+
+  FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E08
+  8A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B
+  302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9
+  A63A36210000000000090563
+
+Generator: 2
+
+Each peer MUST generate a fresh random private key for every
+connection.
+
+
+
+Key Derivation
+==============
+
+Both peers derive two 20-byte symmetric keys from the DH shared secret
+and the torrent's info-hash using SHA-1::
+
+  local_key  = SHA-1(keyA | DH_secret | info_hash)
+  remote_key = SHA-1(keyB | DH_secret | info_hash)
+
+where ``keyA`` and ``keyB`` are literal strings ``"keyA"`` and
+``"keyB"`` (without quotes).
+
+Direction assignment:
+
+- For the outgoing connection: ``local_key`` uses ``keyA``,
+  ``remote_key`` uses ``keyB``.
+- For the incoming connection: ``local_key`` uses ``keyB``,
+  ``remote_key`` uses ``keyA``.
+
+The ``local_key`` encrypts outgoing data; the ``remote_key`` decrypts
+incoming data.
+
+Each 20-byte SHA-1 output is used directly as the RC4 key.  Future
+extensions (e.g., AES-based ciphers) may partition the 20 bytes
+differently, but the derivation itself remains unchanged.
+
+
+
+Crypto Field
+============
+
+``crypto_provide`` and ``crypto_select`` are 4-byte big-endian
+integers.  Each bit represents one encryption method:
+
+======= ======== ============================
+Bit     Value    Method
+======= ======== ============================
+0       0x01     Plaintext — no encryption
+1       0x02     RC4 — Message Stream Encryption
+2–31    —        Reserved
+======= ======== ============================
+
+``crypto_provide`` sets all bits corresponding to methods the sender
+supports and is willing to use.
+
+``crypto_select`` sets exactly one bit — the method chosen for the
+data stream.
+
+These fields are part of the handshake and are always encrypted with
+RC4, even if plaintext is ultimately negotiated.
+
+
+
+Stream Ciphers
+==============
+
+RC4
+---
+
+The RC4 stream cipher is used with a 20-byte key (as derived in `Key
+Derivation`_) and the first 1024 bytes of keystream are discarded
+(RC4-drop1024).  Keystream bytes are XOR'd with plaintext in-place.
+
+Plaintext
+---------
+
+When plaintext is negotiated, the data stream is transmitted without
+encryption.  The handshake messages (``crypto_provide``,
+``crypto_select`` and padding) are still encrypted with RC4.
+
+
+
+Negotiation
+===========
+
+After receiving ``crypto_provide`` from peer A, peer B computes::
+
+  crypto_select = crypto_provide & allowed_enc_level
+
+where ``allowed_enc_level`` is a local bitmask of acceptable methods.
+
+Among the remaining bits, a single bit is selected according to local
+preference:
+
+1. If ``prefer_rc4`` is enabled and RC4 is available, select RC4
+   (0x02).
+2. Otherwise, select the least significant set bit.
+
+If no method is available, the connection is dropped.
+
+The selected bit is sent back as ``crypto_select``.  Peer A then
+switches to the chosen cipher for all subsequent data.
+
+
+
+Backward Compatibility
+======================
+
+Bits not defined in this document are reserved.  Implementations MUST
+ignore unknown bits in ``crypto_provide`` and MUST NOT set unknown
+bits in ``crypto_select``.  This allows future extensions to add new
+cipher bits without breaking existing clients.
+
+
+
+Security Considerations
+=======================
+
+Protocol Encryption provides obfuscation, not authentication or
+confidentiality.  A passive adversary who observes both the DH key
+exchange and the encrypted stream can recover the shared secret and
+decrypt the traffic.  The goal is to raise the bar against bulk,
+passive traffic classification.
+
+Implementations MUST use a fresh random DH key pair for every
+connection and MUST NOT reuse keys across connections.
+
+
+
+References
+==========
+
+
+.. [#MSE] Message Stream Encryption
+
+   http://wiki.vuze.com/w/Message_Stream_Encryption
+
+
+
+Copyright
+=========
+
+This document has been placed in the public domain.

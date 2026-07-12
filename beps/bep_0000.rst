@@ -54,6 +54,7 @@ Num        Title
 |10|       :raw-html:`<A HREF="bep_0010.html">Extension Protocol</A>`
 |11|       :raw-html:`<A HREF="bep_0011.html">Peer Exchange (PEX)</A>`
 |12|       :raw-html:`<A HREF="bep_0012.html">Multitracker Metadata Extension</A>`
+|13|       :raw-html:`<A HREF="bep_0013.html">Protocol Encryption</A>`
 |14|       :raw-html:`<A HREF="bep_0014.html">Local Service Discovery</A>`
 |15|       :raw-html:`<A HREF="bep_0015.html">UDP Tracker Protocol</A>`
 |19|       :raw-html:`<A HREF="bep_0019.html">HTTP/FTP Seeding (GetRight-style)</A>`
@@ -100,6 +101,7 @@ Num        Title
 |52|       :raw-html:`<A HREF="bep_0052.html">The BitTorrent Protocol Specification v2</A>`
 |53|       :raw-html:`<A HREF="bep_0053.html">Magnet URI extension - Select specific file indices for download</A>`
 |54|       :raw-html:`<A HREF="bep_0054.html">The lt_donthave extension</A>`
+|56|       :raw-html:`<A HREF="bep_0056.html">AES-128-CTR for Message Stream Encryption</A>`
 ======     ===================
 
 
@@ -146,6 +148,7 @@ At this time, no BEPs have been rejected.
 .. |10| replace:: :raw-html:`<A HREF="bep_0010.html">10</A>`
 .. |11| replace:: :raw-html:`<A HREF="bep_0011.html">11</A>`
 .. |12| replace:: :raw-html:`<A HREF="bep_0012.html">12</A>`
+.. |13| replace:: :raw-html:`<A HREF="bep_0013.html">13</A>`
 .. |14| replace:: :raw-html:`<A HREF="bep_0014.html">14</A>`
 .. |15| replace:: :raw-html:`<A HREF="bep_0015.html">15</A>`
 .. |16| replace:: :raw-html:`<A HREF="bep_0016.html">16</A>`
@@ -186,4 +189,5 @@ At this time, no BEPs have been rejected.
 .. |53| replace:: :raw-html:`<A HREF="bep_0053.html">53</A>`
 .. |54| replace:: :raw-html:`<A HREF="bep_0054.html">54</A>`
 .. |55| replace:: :raw-html:`<A HREF="bep_0055.html">55</A>`
+.. |56| replace:: :raw-html:`<A HREF="bep_0056.html">56</A>`
 .. |1000| replace:: :raw-html:`<A HREF="bep_1000.html">1000</A>`

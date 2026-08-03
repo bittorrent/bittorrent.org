@@ -42,8 +42,9 @@ Key and Nonce Mapping
 =====================
 
 AES-128-CTR uses the same key derivation as RC4 defined in BEP 13.
-Each peer derives two 20-byte keys via SHA-1(keyA/keyB | DH_secret |
-info_hash).  For AES-128-CTR, the 20-byte output is partitioned as::
+Each peer derives two 20-byte keys via ``HASH('keyA', S, SKEY)`` (for
+initiator) and ``HASH('keyB', S, SKEY)`` (for responder).  For
+AES-128-CTR, the 20-byte output is partitioned as::
 
   [16 bytes: AES-128 key][4 bytes: nonce]
 
@@ -90,7 +91,10 @@ When AES-128-CTR is available in the ``crypto_provide`` intersection,
 the cipher selection priority is:
 
 1. If ``prefer_aes_ctr`` is enabled, select AES-128-CTR (0x04).
-2. Otherwise, follow the selection rules in BEP 13.
+2. Otherwise, if RC4 is available, select RC4 (0x02).
+3. Otherwise, select plaintext (0x01).
+
+If no method is available, the connection is dropped.
 
 The handshake itself always uses RC4 for backward compatibility —
 cipher negotiation has not yet occurred at that point.

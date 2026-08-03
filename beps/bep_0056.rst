@@ -1,0 +1,141 @@
+:BEP: 56
+:Title: AES-128-CTR for Protocol Encryption
+:Version: $Revision$
+:Last-Modified: $Date$
+:Author:  Trim21 <i@trim21.me>
+:Status:  Draft
+:Type:    Standards Track
+:Requires: 13
+:Created: 13-Jul-2026
+:Post-History:
+
+
+Abstract
+========
+
+This document extends Protocol Encryption (PE) [#BEP-13]_ with
+AES-128-CTR as an additional stream cipher.  AES-128-CTR leverages
+hardware-accelerated AES (AES-NI), providing roughly 15× throughput
+over the existing RC4 cipher while retaining full backward
+compatibility.
+
+
+
+Protocol Extension
+==================
+
+This extension adds one bit to the ``crypto_provide`` /
+``crypto_select`` bitmask defined in BEP 13:
+
+======= ======== =======================================
+Bit     Value    Cipher
+======= ======== =======================================
+0       0x01     Plaintext
+1       0x02     RC4
+2       0x04     AES-128-CTR (this extension)
+3–31    —        Reserved
+======= ======== =======================================
+
+
+
+Key and Nonce Mapping
+=====================
+
+AES-128-CTR uses the same key derivation as RC4 defined in BEP 13.
+Each peer derives two 20-byte keys via ``HASH('keyA', S, SKEY)`` (for
+initiator) and ``HASH('keyB', S, SKEY)`` (for responder).  For
+AES-128-CTR, the 20-byte output is partitioned as::
+
+  [16 bytes: AES-128 key][4 bytes: nonce]
+
+where the nonce is interpreted as a big-endian 32-bit unsigned
+integer.
+
+
+
+AES-128-CTR Operation
+=====================
+
+The 128-bit AES block is constructed as::
+
+  AES block = [nonce 4B, big-endian][counter 12B, big-endian] = 128 bit
+
+The counter starts at **0** and is incremented for each block.  Each
+block encrypts the counter value to produce 16 bytes of keystream,
+which is XOR'd with the plaintext in-place.
+
+Unlike RC4, AES-128-CTR does **not** discard any initial keystream
+bytes.
+
+Since each connection uses a unique DH shared secret, the 20-byte
+SHA-1 output is unique per connection.  No additional IV is exchanged
+over the wire.
+
+
+AES-128-CTR is widely available in platform cryptographic libraries:
+
+- OpenSSL / LibreSSL / BoringSSL
+- GnuTLS (Nettle)
+- macOS / iOS (CommonCrypto)
+- Windows (BCrypt)
+
+
+
+Negotiation
+===========
+
+A peer supporting this extension sets bit 2 (0x04) in its
+``crypto_provide`` field in addition to any other supported methods.
+
+When AES-128-CTR is available in the ``crypto_provide`` intersection,
+the cipher selection priority is:
+
+1. If ``prefer_aes_ctr`` is enabled, select AES-128-CTR (0x04).
+2. Otherwise, if RC4 is available, select RC4 (0x02).
+3. Otherwise, select plaintext (0x01).
+
+If no method is available, the connection is dropped.
+
+The handshake itself always uses RC4 for backward compatibility —
+cipher negotiation has not yet occurred at that point.
+
+
+
+Backward Compatibility
+======================
+
+Unknown bits in ``crypto_provide`` are silently masked away by BEP 13
+implementations.  A peer that does not support AES-128-CTR will ignore
+bit 0x04 and fall back to RC4 or plaintext.
+
+No changes to the handshake structure, wire format, or peer wire
+protocol are required.  When both peers support AES-128-CTR, it is
+automatically selected if ``prefer_aes_ctr`` is enabled (which
+implementations SHOULD default to true).
+
+
+
+Motivation
+==========
+
+RC4 has no hardware acceleration.  On x86-64 CPUs with AES-NI,
+AES-128-CTR is approximately 15× faster than optimized RC4 (~13.5 GB/s
+vs ~900 MB/s single-core).  At 100 MB/s download + 10 MB/s upload, RC4
+consumes ~12% of a CPU core; AES-128-CTR reduces this to below 1%.
+
+
+
+References
+==========
+
+
+.. [#BEP-13] BEP 13, "Protocol Encryption"
+
+   http://bittorrent.org/beps/bep_0013.html
+
+
+
+Copyright
+=========
+
+This document has been placed in the public domain.

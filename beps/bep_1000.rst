@@ -13,11 +13,7 @@ that have been assigned BEP numbers, and are awaiting submission of
 the formal standards track document.
 
 
-=====  =========================================  
-Num    Title                                     
-=====  =========================================
-13     Protocol Encryption
-=====  ========================================= 
+No pending documents at this time.
 
 
 Copyright
